@@ -11,12 +11,26 @@ import {
   USER_NAME_LENGTH,
   PASSWORD_MIN_LENGTH,
   EMAIL_REGEX,
-  BCRYPT_SALT_ROUNDS,
+  AUTH_PROVIDERS,
+  SUPPORTED_AUTH_PROVIDERS,
+  AI_MODELS,
+  AI_PROVIDER_CONFIG,
+  MODEL_PROVIDER_MAP,
   CHAT_CONSTANTS,
   TTS_CONSTANTS,
   REPORT_CONSTANTS,
+  TELEGRAM_FORMATS,
+  SUPPORTED_TELEGRAM_FORMATS,
 } from '../utils/constants.js';
 import { encryptSecret } from '../utils/crypto.js';
+
+/**
+ * Backend-only bcrypt cost factor used strictly by User password hashing.
+ * Intentionally excluded from shared client constants (Protocol 30).
+ * @constant
+ * @type {number}
+ */
+const BCRYPT_SALT_ROUNDS = 12;
 
 /**
  * @typedef {object} IUserSettingsDirectives
@@ -28,9 +42,11 @@ import { encryptSecret } from '../utils/crypto.js';
 /**
  * @typedef {object} IUserSettingsAgentConfig
  * @property {string} persona - Configurable operational persona description.
+ * @property {'google' | 'addis'} defaultProvider - Default foundation model provider identifier (Protocol 63).
  * @property {string} defaultModel - Default foundation model identifier (Protocol 28).
- * @property {number} defaultThinkingBudget - Default reasoning token budget.
- * @property {string} defaultLanguage - Default interaction language ('am' | 'en' | 'auto').
+ * @property {number} defaultTemperature - Default sampling temperature constrained by provider bounds (Protocol 76).
+ * @property {number} defaultThinkingBudget - Default reasoning token budget (coerced to 0 for non-thinking providers).
+ * @property {'auto' | 'am' | 'en'} defaultLanguage - Default interaction language.
  */
 
 /**
@@ -55,6 +71,7 @@ import { encryptSecret } from '../utils/crypto.js';
  * @property {Date} updatedAt - Timestamp of last user update.
  */
 
+/** @type {import('mongoose').Schema<IUser>} */
 const userSchema = new mongoose.Schema(
   {
     firstName: {
@@ -86,8 +103,8 @@ const userSchema = new mongoose.Schema(
     },
     authProvider: {
       type: String,
-      enum: ['local', 'google', 'both'],
-      default: 'local',
+      enum: SUPPORTED_AUTH_PROVIDERS,
+      default: AUTH_PROVIDERS.LOCAL,
     },
     isPasswordSet: {
       type: Boolean,
@@ -112,11 +129,37 @@ const userSchema = new mongoose.Schema(
         persona: {
           type: String,
           default: CHAT_CONSTANTS.DEFAULT_PERSONA,
+          trim: true,
+          maxlength: [
+            CHAT_CONSTANTS.PERSONA_MAX_LENGTH,
+            `Persona cannot exceed ${CHAT_CONSTANTS.PERSONA_MAX_LENGTH} characters.`,
+          ],
+        },
+        defaultProvider: {
+          type: String,
+          enum: CHAT_CONSTANTS.SUPPORTED_PROVIDERS,
+          default() {
+            return (
+              MODEL_PROVIDER_MAP[this.settings?.agentConfig?.defaultModel] ||
+              CHAT_CONSTANTS.DEFAULT_PROVIDER
+            );
+          },
         },
         defaultModel: {
           type: String,
           enum: CHAT_CONSTANTS.SUPPORTED_MODELS,
-          default: CHAT_CONSTANTS.DEFAULT_MODEL,
+          default() {
+            return (
+              AI_MODELS[this.settings?.agentConfig?.defaultProvider]?.DEFAULT ||
+              CHAT_CONSTANTS.DEFAULT_MODEL
+            );
+          },
+        },
+        defaultTemperature: {
+          type: Number,
+          default: CHAT_CONSTANTS.DEFAULT_TEMPERATURE,
+          min: CHAT_CONSTANTS.MIN_TEMPERATURE,
+          max: CHAT_CONSTANTS.MAX_TEMPERATURE,
         },
         defaultThinkingBudget: {
           type: Number,
@@ -214,8 +257,8 @@ const userSchema = new mongoose.Schema(
         generalChatId: { type: String, default: null, trim: true },
         defaultFormat: {
           type: String,
-          enum: ['text', 'image'],
-          default: 'text',
+          enum: SUPPORTED_TELEGRAM_FORMATS,
+          default: TELEGRAM_FORMATS.TEXT,
         },
         imageCardOptions: {
           type: Object,
@@ -318,6 +361,56 @@ userSchema.virtual('fullName').get(function () {
 });
 
 /**
+ * Mongoose pre-validate hook enforcing provider-model alignment and provider capability limits (Protocols 63, 76).
+ */
+userSchema.pre('validate', function () {
+  const agentConfig = this.settings?.agentConfig;
+  if (!agentConfig) return;
+
+  const modelProvider = MODEL_PROVIDER_MAP[agentConfig.defaultModel];
+  if (modelProvider) {
+    if (
+      !agentConfig.defaultProvider ||
+      (!this.isNew &&
+        this.isModified('settings.agentConfig.defaultModel') &&
+        !this.isModified('settings.agentConfig.defaultProvider'))
+    ) {
+      agentConfig.defaultProvider = modelProvider;
+    } else if (
+      !this.isNew &&
+      this.isModified('settings.agentConfig.defaultProvider') &&
+      !this.isModified('settings.agentConfig.defaultModel') &&
+      AI_MODELS[agentConfig.defaultProvider]
+    ) {
+      agentConfig.defaultModel = AI_MODELS[agentConfig.defaultProvider].DEFAULT;
+    } else if (agentConfig.defaultProvider !== modelProvider) {
+      this.invalidate(
+        'settings.agentConfig.defaultModel',
+        `Model "${agentConfig.defaultModel}" belongs to provider "${modelProvider}", not "${agentConfig.defaultProvider}".`
+      );
+      return;
+    }
+  }
+
+  const providerConfig = AI_PROVIDER_CONFIG[agentConfig.defaultProvider];
+  if (!providerConfig) return;
+
+  if (!providerConfig.capabilities.thinking) {
+    agentConfig.defaultThinkingBudget = 0;
+  }
+
+  if (typeof agentConfig.defaultTemperature === 'number') {
+    const { min, max } = providerConfig.temperature;
+    if (agentConfig.defaultTemperature < min || agentConfig.defaultTemperature > max) {
+      this.invalidate(
+        'settings.agentConfig.defaultTemperature',
+        `Temperature for provider "${providerConfig.label}" must be between ${min} and ${max}.`
+      );
+    }
+  }
+});
+
+/**
  * Mongoose pre-save hook to synchronize BYOK status flags and envelope-encrypt secrets (Protocol 22).
  */
 userSchema.pre('save', function () {
@@ -377,5 +470,6 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
 
+/** @type {import('mongoose').Model<IUser>} */
 export const User = mongoose.model('User', userSchema);
 export default User;

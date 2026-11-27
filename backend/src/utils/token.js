@@ -5,9 +5,28 @@
  */
 
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
-import { JWT_EXPIRY, COOKIE_MAX_AGE } from './constants.js';
+import { env, parseDurationToMs } from '../config/env.js';
 import { UnauthenticatedError } from '../errors/CustomError.js';
+
+/**
+ * JWT token lifespan configuration derived from validated environment variables.
+ * @constant
+ * @type {Readonly<{ ACCESS: string, REFRESH: string }>}
+ */
+const JWT_EXPIRY = Object.freeze({
+  ACCESS: env.JWT_ACCESS_EXPIRES_IN,
+  REFRESH: env.JWT_REFRESH_EXPIRES_IN,
+});
+
+/**
+ * HTTP cookie maximum age in milliseconds derived dynamically from validated environment variables.
+ * @constant
+ * @type {Readonly<{ ACCESS: number, REFRESH: number }>}
+ */
+const COOKIE_MAX_AGE = Object.freeze({
+  ACCESS: parseDurationToMs(env.JWT_ACCESS_EXPIRES_IN, 15 * 60 * 1000),
+  REFRESH: parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN, 7 * 24 * 60 * 60 * 1000),
+});
 
 /**
  * Generates a signed short-lived JWT access token for user authentication.

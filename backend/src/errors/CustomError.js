@@ -134,7 +134,7 @@ export class ValidationError extends CustomError {
     details = null,
     errorCode = 'VALIDATION_ERROR'
   ) {
-    super(message, HTTP_STATUS.UNPROCESSABLE_ENTITY, errorCode, details);
+    super(message, HTTP_STATUS.VALIDATION, errorCode, details);
   }
 }
 
