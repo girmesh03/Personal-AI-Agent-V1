@@ -49,21 +49,33 @@ export const parseDurationToMs = (durationStr, defaultMs) => {
 
 /**
  * Strict Zod schema validating backend environment variables.
+ *
+ * @type {import('zod').ZodObject<any>}
  */
 const envSchema = z.object({
   PORT: z.coerce.number().default(4000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   CLIENT_ORIGIN: z.string().default('http://localhost:3000'),
+  API_BASE_URL: z.string().default('http://localhost:4000/api/v1'),
   MONGO_URI: z.string().min(1, 'MONGO_URI is required'),
 
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+  ENCRYPTION_KEY: z.string().optional().default(''),
+
+  GOOGLE_SSO_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_SSO_CLIENT_SECRET: z.string().optional().default(''),
+  GOOGLE_SSO_CALLBACK_URL: z.string().optional().default(''),
+
+  GOOGLE_DRIVE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_DRIVE_CLIENT_SECRET: z.string().optional().default(''),
+  GOOGLE_DRIVE_CALLBACK_URL: z.string().optional().default(''),
 
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
-  GOOGLE_CALLBACK_URL: z.string().optional().default('http://localhost:4000/api/v1/auth/google/callback'),
+  GOOGLE_CALLBACK_URL: z.string().optional().default(''),
 
   OAUTH_GOOGLE_CLIENT_ID: z.string().optional().default(''),
   OAUTH_GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
@@ -99,8 +111,18 @@ export const validateEnv = (envObj = process.env) => {
       .join(', ');
     throw new Error(`[FATAL] Environment validation failed: ${errorDetails}`);
   }
+  if (
+    result.data.NODE_ENV === 'production' &&
+    (!result.data.ENCRYPTION_KEY || result.data.ENCRYPTION_KEY.length < 32)
+  ) {
+    console.warn(
+      '[SECURITY_WARN] Production ENCRYPTION_KEY is missing or shorter than 32 characters; BYOK keys will derive from JWT_ACCESS_SECRET.'
+    );
+  }
   return result.data;
 };
+
+/** @typedef {import('zod').infer<typeof envSchema>} EnvConfig */
 
 // Validate environment on initial load
 const parsedEnv = validateEnv(process.env);
@@ -108,17 +130,38 @@ const parsedEnv = validateEnv(process.env);
 /**
  * Deeply frozen application environment configuration.
  * @constant
+ * @type {Readonly<EnvConfig>}
  */
 export const env = Object.freeze({
   PORT: parsedEnv.PORT,
   NODE_ENV: parsedEnv.NODE_ENV,
   CLIENT_ORIGIN: parsedEnv.CLIENT_ORIGIN,
+  API_BASE_URL: parsedEnv.API_BASE_URL,
   MONGO_URI: parsedEnv.MONGO_URI,
 
   JWT_ACCESS_SECRET: parsedEnv.JWT_ACCESS_SECRET,
   JWT_REFRESH_SECRET: parsedEnv.JWT_REFRESH_SECRET,
   JWT_ACCESS_EXPIRES_IN: parsedEnv.JWT_ACCESS_EXPIRES_IN,
   JWT_REFRESH_EXPIRES_IN: parsedEnv.JWT_REFRESH_EXPIRES_IN,
+  ENCRYPTION_KEY: parsedEnv.ENCRYPTION_KEY,
+
+  GOOGLE_SSO_CLIENT_ID:
+    parsedEnv.GOOGLE_SSO_CLIENT_ID || parsedEnv.GOOGLE_CLIENT_ID || parsedEnv.OAUTH_GOOGLE_CLIENT_ID,
+  GOOGLE_SSO_CLIENT_SECRET:
+    parsedEnv.GOOGLE_SSO_CLIENT_SECRET || parsedEnv.GOOGLE_CLIENT_SECRET || parsedEnv.OAUTH_GOOGLE_CLIENT_SECRET,
+  GOOGLE_SSO_CALLBACK_URL:
+    parsedEnv.GOOGLE_SSO_CALLBACK_URL ||
+    parsedEnv.GOOGLE_CALLBACK_URL ||
+    'http://localhost:4000/api/v1/auth/google/sso/callback',
+
+  GOOGLE_DRIVE_CLIENT_ID:
+    parsedEnv.GOOGLE_DRIVE_CLIENT_ID || parsedEnv.OAUTH_GOOGLE_CLIENT_ID || parsedEnv.GOOGLE_CLIENT_ID,
+  GOOGLE_DRIVE_CLIENT_SECRET:
+    parsedEnv.GOOGLE_DRIVE_CLIENT_SECRET || parsedEnv.OAUTH_GOOGLE_CLIENT_SECRET || parsedEnv.GOOGLE_CLIENT_SECRET,
+  GOOGLE_DRIVE_CALLBACK_URL:
+    parsedEnv.GOOGLE_DRIVE_CALLBACK_URL ||
+    parsedEnv.OAUTH_GOOGLE_CALLBACK_URL ||
+    'http://localhost:4000/api/v1/users/integrations/google-drive/callback',
 
   GOOGLE_CLIENT_ID: parsedEnv.GOOGLE_CLIENT_ID || parsedEnv.OAUTH_GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: parsedEnv.GOOGLE_CLIENT_SECRET || parsedEnv.OAUTH_GOOGLE_CLIENT_SECRET,

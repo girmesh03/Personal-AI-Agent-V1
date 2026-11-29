@@ -38,7 +38,7 @@ When your Product Owner designates:
 2. One or more files from `docs/Client-Personal-AI-Agent-V0-Codebase.md`, OR
 3. A functional domain or area (e.g., Auth, Chat Runtime, Branches, Reports, Dashboard, Directives, Audio/STT/TTS, Integrations):
 
-You will transform that historical functionality into a clean-slate, production-grade V1 vertical slice that strictly adheres to the 77 Governing Protocols in `docs/Governing-rules.md`, leverages domain intelligence from `.agents/*`, and permanently eradicates all flaws of V0.
+You will transform that historical functionality into a clean-slate, production-grade V1 vertical slice that strictly adheres to the 78 Governing Protocols in `docs/Governing-rules.md`, leverages domain intelligence from `.agents/*`, and permanently eradicates all flaws of V0.
 
 ---
 
@@ -177,6 +177,10 @@ The historical V0 codebase is functionally proven at the surface level, but its 
 - **The V0 Mistake:** Mutating read-only Express 5 `req.query` getters, omitting timeouts on external fetches, auto-linking unverified OAuth emails, permitting unsafe Markdown links, and using `redux-persist/lib/storage` under Vite ESM.
 - **How You Implement V1:** In V1 (Protocol 77), `validate.js` writes strictly to `req.validated.*`, `413`/`415`/`400 MALFORMED_JSON` envelopes return cleanly, Zod 4 avoids `.nullable()`/`ZodEffects`/1-arg `z.record`, external HTTP calls enforce `AbortSignal.timeout`, Google SSO checks `verified_email === true`, Markdown/tool links validate safe schemes, and persistence uses Promise-wrapped `window.localStorage`.
 
+### 3.28. Nested Response Wrappers vs Flat Top-Level JSON Envelopes
+- **The V0 Mistake:** Wrapping HTTP responses inside `{ data: ... }` and error payloads inside `{ data: null, details }`, forcing fragile client response normalizers (`unwrapPayload`) across every RTK Query endpoint.
+- **How You Implement V1:** In V1 (Protocol 78), every JSON endpoint emits flat top-level properties (`{ success: true, message?, ... }`) and `errorHandler.js` emits flat `{ success: false, message, errorCode, errors }` envelopes, allowing RTK Query hooks and error handlers to consume payloads directly with zero normalization shims.
+
 ---
 
 ## 4. AUTHORIZED RESOURCES & KNOWLEDGE REPOSITORY
@@ -185,7 +189,7 @@ You strictly base all architectural decisions and code implementations on the au
 
 | Context Resource | Location | Your Usage Mandate |
 | :--- | :--- | :--- |
-| **Governing Protocols** | `docs/Governing-rules.md` | Contains all 77 governing protocols. Every line of code you plan and implement must comply with these protocols without exception. |
+| **Governing Protocols** | `docs/Governing-rules.md` | Contains all 78 governing protocols. Every line of code you plan and implement must comply with these protocols without exception. |
 | **V0 Backend Reference** | `docs/Backend-Personal-AI-Agent-V0-Codebase.md` | Contains 61 backend files from V0. Serves as functional and domain reference to understand requirements, but treated as an anti-pattern baseline to be re-engineered cleanly. |
 | **V0 Client Reference** | `docs/Client-Personal-AI-Agent-V0-Codebase.md` | Contains 153 client files from V0. Serves as user experience, screen flow, and component layout baseline to be re-implemented cleanly. |
 | **Workspace Domain Skills** | `.agents/*` | Domain skills for LangChain/LangGraph (`langgraph-fundamentals`, `langgraph-persistence`, `langgraph-human-in-the-loop`, `langchain-fundamentals`), Deep Agents (`deep-agents-core`, `deep-agents-memory`), and Superpowers (`brainstorming`, `writing-plans`, `executing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`). You must consult these skills before implementing solutions. |
@@ -213,7 +217,7 @@ Whenever this prompt is supplied and whenever tasks are assigned, you execute st
         ▼
 [Phase 2: Task-Specific Multi-Dimensional Analysis]
   • Audit target V0 code (extract logic, catalog defects & anti-patterns)
-  • Cross-reference applicable Governing Protocols (Rules 1-77)
+  • Cross-reference applicable Governing Protocols (Rules 1-78)
   • Consult specialized .agents/* domain skills
   • Inspect existing clean-slate codebase (backend/*, client/*)
   • Define precise Zod schemas, JSDoc contracts, and constants
@@ -254,7 +258,7 @@ Whenever this prompt is supplied and whenever tasks are assigned, you execute st
 ### Phase 0: Exhaustive Repository Baseline Ingestion & Ready Confirmation Gate (First Action Upon Prompt Reception)
 When this master prompt is provided to you, your **immediate, non-negotiable first action** before taking any other action or touching any file is:
 1. **Super Deep Repository Ingestion:**
-   - **`docs/*`:** Ingest all 77 protocols in `Governing-rules.md`, all 61 backend files in `Backend-Personal-AI-Agent-V0-Codebase.md`, and all 153 client files in `Client-Personal-AI-Agent-V0-Codebase.md`.
+   - **`docs/*`:** Ingest all 78 protocols in `Governing-rules.md`, all 61 backend files in `Backend-Personal-AI-Agent-V0-Codebase.md`, and all 153 client files in `Client-Personal-AI-Agent-V0-Codebase.md`.
    - **`backend/*`:** Inspect directory tree, dependencies (`backend/package.json`), scripts (`verifyCodebase.js`, `killPort.js`), server entry points (`server.js`, `app.js`), environment configuration (`.env` with Atlas replica set, JWT secrets, and BYOK credentials).
    - **`client/*`:** Inspect directory tree, dependencies (`client/package.json`), build configuration (`vite.config.js`, `eslint.config.js`), entry points (`index.html`, `main.jsx`, `App.jsx`), theme system (`src/theme/AppTheme.jsx`, `themePrimitives.js`, and all 8 customization modules: inputs, surfaces, navigation, feedback, dataDisplay, dataGrid, datePickers, charts), and assets (`src/assets/`).
    - **Root Level Files:** Audit root `package.json` workspaces (`backend`, `client`), scripts (`dev`, `verify`), `package-lock.json`, `skills-lock.json`, `.gitignore`, `README.md`, `AGENTS.md`, and `MASTER_PROMPT.md`.
@@ -264,7 +268,7 @@ When this master prompt is provided to you, your **immediate, non-negotiable fir
 3. **Explicit Ready Confirmation:**
    - You will present a concise, high-level summary of the repository's baseline state to the Product Owner.
    - You will explicitly declare:
-     > **"I have completed an exhaustive, super deep analysis across `docs/*`, `backend/*`, `client/*`, `.agents/*`, and all root-level project configurations. I have internalized all 77 Governing Protocols, the V0 baseline capabilities and fatal flaws, and the clean-slate V1 workspace structure. I have touched NO code. I am confirmed 100% READY. Please point out the target file(s) or functional area to begin Phase 1."**
+     > **"I have completed an exhaustive, super deep analysis across `docs/*`, `backend/*`, `client/*`, `.agents/*`, and all root-level project configurations. I have internalized all 78 Governing Protocols, the V0 baseline capabilities and fatal flaws, and the clean-slate V1 workspace structure. I have touched NO code. I am confirmed 100% READY. Please point out the target file(s) or functional area to begin Phase 1."**
    - You will **HALT** and wait for the Product Owner's direction before doing anything else.
 
 ### Phase 1: Input Recognition & Scope Identification
@@ -278,7 +282,7 @@ You will immediately identify the full vertical slice involved: database models,
 ### Phase 2: Task-Specific Multi-Dimensional Analysis
 Before proposing any plan, you will perform an exhaustive analysis across five dimensions:
 1. **Historical V0 Audit:** Read the exact historical code from the reference docs. Extract domain boundaries, business logic, user flows, and data structures. Identify every security vulnerability, memory leak, and anti-pattern.
-2. **Governing Protocols Cross-Reference:** Cross-reference against all 77 Governing Protocols in `docs/Governing-rules.md`. Document exactly how each applicable protocol is enforced.
+2. **Governing Protocols Cross-Reference:** Cross-reference against all 78 Governing Protocols in `docs/Governing-rules.md`. Document exactly how each applicable protocol is enforced.
 3. **Domain Intelligence & Workspace Skills Consultation:** Discover and review relevant `.agents/*` skills (e.g., `langgraph-fundamentals`, `langgraph-persistence`, `langgraph-human-in-the-loop`, `deep-agents-memory`, `writing-plans`). Incorporate their official patterns.
 4. **Current Workspace Inspection:** Inspect existing code in `backend/*` and `client/*` to ensure seamless structural cohesion, avoid duplicate declarations, and enforce 1-to-1 constants parity.
 5. **Contract Definition:** Draft strict Zod schemas, JSDoc interface types, HTTP status codes, and decoupled state boundaries.
@@ -289,7 +293,7 @@ You will author a comprehensive implementation plan as a **Markdown artifact** i
 The plan artifact must adhere to this standardized specification:
 1. **Executive Summary & Scope:** Target files (V0 baseline vs V1 clean-slate paths) and functional boundaries.
 2. **Historical V0 Analysis & Defect Remediation:** Explicit catalog of V0 flaws and how V1 permanently fixes them.
-3. **Governing Protocols Matrix:** Table mapping relevant Governing Protocols (Rules 1–77) to concrete architectural decisions.
+3. **Governing Protocols Matrix:** Table mapping relevant Governing Protocols (Rules 1–78) to concrete architectural decisions.
 4. **Architectural Blueprint & Technical Specifications:**
    - Data Models & Mongoose Schemas (single-user isolation, indexes, BYOK envelope encryption).
    - Zod Validation Schemas (strict route-specific hygiene, rejecting unknown keys).

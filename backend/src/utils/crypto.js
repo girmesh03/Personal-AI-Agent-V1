@@ -7,12 +7,33 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 
+/**
+ * AES-256-GCM symmetric cipher identifier.
+ * @constant
+ * @type {string}
+ */
 const ALGORITHM = 'aes-256-gcm';
-const IV_LENGTH = 12; // 96-bit IV recommended for GCM
+
+/**
+ * 96-bit initialization vector byte length recommended for GCM.
+ * @constant
+ * @type {number}
+ */
+const IV_LENGTH = 12;
+
+/**
+ * Deterministic scrypt key-derivation salt for BYOK envelope encryption.
+ * @constant
+ * @type {string}
+ */
 const SALT = 'operon-byok-envelope-v1';
 
-// Derive deterministic 32-byte master encryption key from JWT_ACCESS_SECRET
-const MASTER_KEY = crypto.scryptSync(env.JWT_ACCESS_SECRET, SALT, 32);
+/**
+ * Derived 32-byte master encryption key from `ENCRYPTION_KEY` (with dev/test JWT fallback).
+ * @constant
+ * @type {Buffer}
+ */
+const MASTER_KEY = crypto.scryptSync(env.ENCRYPTION_KEY || env.JWT_ACCESS_SECRET, SALT, 32);
 
 /**
  * Encrypts a sensitive plaintext secret string using AES-256-GCM.
@@ -23,18 +44,20 @@ const MASTER_KEY = crypto.scryptSync(env.JWT_ACCESS_SECRET, SALT, 32);
  */
 export const encryptSecret = (plaintext) => {
   if (!plaintext || typeof plaintext !== 'string' || !plaintext.trim()) {
-    return plaintext ?? null;
+    return null;
   }
 
+  const normalized = plaintext.trim();
+
   // Already encrypted check: iv (24 hex) : tag (32 hex) : cipher
-  if (/^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/i.test(plaintext)) {
-    return plaintext;
+  if (/^[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/i.test(normalized)) {
+    return normalized;
   }
 
   const iv = crypto.randomBytes(IV_LENGTH);
   const cipher = crypto.createCipheriv(ALGORITHM, MASTER_KEY, iv);
 
-  let encrypted = cipher.update(plaintext, 'utf8', 'hex');
+  let encrypted = cipher.update(normalized, 'utf8', 'hex');
   encrypted += cipher.final('hex');
 
   const authTag = cipher.getAuthTag().toString('hex');
@@ -43,10 +66,12 @@ export const encryptSecret = (plaintext) => {
 
 /**
  * Decrypts an AES-256-GCM encrypted credential string.
+ * Returns `null` if GCM tag verification fails or ciphertext is tampered/corrupted,
+ * and returns the original string if the input is not formatted as `iv:authTag:ciphertext`.
  *
  * @function decryptSecret
- * @param {string} [encryptedText] - Formatted as `iv:authTag:ciphertext` in hex.
- * @returns {string|null} Decrypted plain text string, or original value if not encrypted.
+ * @param {string|null|undefined} [encryptedText] - Formatted as `iv:authTag:ciphertext` in hex.
+ * @returns {string|null} Decrypted plain text string, `null` on auth failure/empty input, or raw non-envelope string.
  */
 export const decryptSecret = (encryptedText) => {
   if (!encryptedText || typeof encryptedText !== 'string') {

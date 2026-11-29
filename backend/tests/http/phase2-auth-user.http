@@ -1,0 +1,335 @@
+### Personal AI Agent (Operon) V1 - Phase 2 Auth, User & Integrations E2E HTTP Suite
+### Covers full vertical slices (route -> validator -> controller -> service) across all 23 endpoints
+### using pure VS Code REST Client syntax (zero JetBrains script blocks; Protocols 60, 61, 66, 68, 70, 72, 77, 78).
+###
+### Pre-requisite:
+###   1. Start backend server: npm run dev --workspace=backend
+###   2. Execute scenarios top-to-bottom in VS Code REST Client (shared cookie jar handles HttpOnly cookies).
+###   3. Final scenario executes Three-Tier Account Deletion so zero test records persist in MongoDB.
+
+@host = http://localhost:4000
+@baseUrl = {{host}}/api/v1
+@testEmail = john.doe.rest@operon-test.local
+@testPassword = Password1!
+@updatedPassword = Password2!
+
+### 1. Reject Authorization: Bearer When HttpOnly Cookie Jar Is Empty (Protocol 61 -> Expected: 401 NO_ACCESS_TOKEN)
+# @name rejectBearerFallback
+GET {{baseUrl}}/users/profile HTTP/1.1
+Accept: application/json
+Authorization: Bearer fake.jwt.token.should.be.ignored
+
+### 2. Strict Registration Rejects Extra Identity Fields (Protocol 32 -> Expected: 422 VALIDATION_ERROR)
+# @name registerRejectsExtraFields
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "password": "{{testPassword}}",
+  "firstName": "Hacker",
+  "position": "Admin"
+}
+
+### 3. Valid Local Registration ({ email, password } -> Expected: 201 Created, flat user, derived John Doe)
+# @name registerValid
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "password": "{{testPassword}}"
+}
+
+### 4. Duplicate Registration Conflict (Expected: 409 EMAIL_ALREADY_EXISTS)
+# @name registerDuplicate
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "password": "{{testPassword}}"
+}
+
+### 5. Invalid Credentials Login Check (Expected: 401 INVALID_CREDENTIALS)
+# @name loginInvalidCredentials
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "password": "WrongPassword1!"
+}
+
+### 6. Valid Local Login (HttpOnly Cookies Set, Zero Token Strings in JSON - Protocol 61 -> Expected: 200 OK)
+# @name loginValid
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "password": "{{testPassword}}"
+}
+
+### 7. Authenticated Profile Retrieval (Protocol 21, 78 -> Expected: 200 OK, flat user)
+# @name getProfileAuthenticated
+GET {{baseUrl}}/users/profile HTTP/1.1
+Accept: application/json
+
+### 8. Refresh Session via HttpOnly Cookie (Protocols 17, 61 -> Expected: 200 OK, rotated cookies)
+# @name refreshValid
+POST {{baseUrl}}/auth/refresh HTTP/1.1
+Content-Type: application/json
+
+{}
+
+### 9. Google SSO Initiation (?json=true -> Expected: 200 OK authUrl, or 503 GOOGLE_SSO_NOT_CONFIGURED)
+# @name googleSsoInit
+GET {{baseUrl}}/auth/google/sso?json=true&returnUrl=%2Fdashboard HTTP/1.1
+Accept: application/json
+
+### 10. Update Profile Metadata (Expected: 200 OK, updated firstName and position)
+# @name updateProfileValid
+PATCH {{baseUrl}}/users/profile HTTP/1.1
+Content-Type: application/json
+
+{
+  "firstName": "Jonathan",
+  "position": "Operations Architect"
+}
+
+### 11. Option A Avatar Signature Fails Closed Without BYOK Cloudinary (Protocol 72 -> Expected: 403 CLOUDINARY_NOT_CONFIGURED)
+# @name avatarSignatureWithoutCloudinary
+POST {{baseUrl}}/users/avatar/signature HTTP/1.1
+Content-Type: application/json
+
+{}
+
+### 12. Option A Avatar Save Fails Closed Without Cloudinary (Expected: 403 CLOUDINARY_NOT_CONFIGURED)
+# @name avatarUpdateWithoutCloudinary
+PATCH {{baseUrl}}/users/avatar HTTP/1.1
+Content-Type: application/json
+
+{
+  "avatar": "https://res.cloudinary.com/demo/image/upload/v1/operon/avatars/sample.jpg",
+  "avatarPublicId": "operon/avatars/sample"
+}
+
+### 13. Option A Avatar Removal (Expected: 200 OK, avatar: null)
+# @name removeAvatar
+DELETE {{baseUrl}}/users/avatar HTTP/1.1
+Accept: application/json
+
+### 14. Legacy Purged Routes Return 404 NOT_FOUND (Protocols 44, 70)
+# @name legacyApiKeysPurged
+PATCH {{baseUrl}}/users/api-keys HTTP/1.1
+Content-Type: application/json
+
+{
+  "geminiApiKey": "AIzaFakeKey123"
+}
+
+###
+# @name legacyTelegramRoutePurged
+PATCH {{baseUrl}}/users/telegram/connect HTTP/1.1
+Content-Type: application/json
+
+{}
+
+### 15. Agent Config GET Snapshot (Protocol 69 -> Expected: 200 OK, zero ciphertext leaked)
+# @name getAgentConfig
+GET {{baseUrl}}/users/agent-config HTTP/1.1
+Accept: application/json
+
+### 16. Agent Config Negative Provider/Model & Thinking Bounds Check (Expected: 422 VALIDATION_ERROR)
+# @name updateAgentConfigMismatch
+PATCH {{baseUrl}}/users/agent-config HTTP/1.1
+Content-Type: application/json
+
+{
+  "defaultProvider": "google",
+  "defaultModel": "addis-1"
+}
+
+###
+# @name updateAgentConfigThinkingBounds
+PATCH {{baseUrl}}/users/agent-config HTTP/1.1
+Content-Type: application/json
+
+{
+  "defaultProvider": "google",
+  "defaultThinkingBudget": 99999
+}
+
+### 17. Consolidated BYOK & Multi-Provider Agent Config (Protocol 70 -> Expected: 200 OK, coerced thinkingBudget: 0)
+# @name updateAgentConfigAddis
+PATCH {{baseUrl}}/users/agent-config HTTP/1.1
+Content-Type: application/json
+
+{
+  "defaultProvider": "addis",
+  "defaultModel": "addis-1",
+  "defaultTemperature": 0.7,
+  "defaultThinkingBudget": 2048,
+  "sttEngine": "addis",
+  "tts": {
+    "speed": 1.1,
+    "autoPlay": true
+  },
+  "reportTemplates": {
+    "singleBranch": "Single Branch Template v1",
+    "multiBranch": "Multi Branch Template v1"
+  },
+  "apiKeys": {
+    "geminiApiKey": "test-gemini-byok-key-1234567890",
+    "addisApiKey": "test-addis-byok-key-1234567890"
+  }
+}
+
+### 18. Reject Legacy Directives Key `customInstructions` (Protocol 37 -> Expected: 422 VALIDATION_ERROR)
+# @name directivesLegacyKeyRejected
+PATCH {{baseUrl}}/users/directives HTTP/1.1
+Content-Type: application/json
+
+{
+  "customInstructions": ["Legacy key must fail strict Zod validation"]
+}
+
+### 19. Canonical User Directives Update (Protocol 37 -> Expected: 200 OK, userInstructions & plain phraseMappings)
+# @name updateDirectivesValid
+PATCH {{baseUrl}}/users/directives HTTP/1.1
+Content-Type: application/json
+
+{
+  "negativeVocabulary": ["just", "basically"],
+  "phraseMappings": {
+    "ETA": "Estimated Time of Arrival"
+  },
+  "userInstructions": ["Always verify numbers before summarizing."]
+}
+
+### 20. Canonical Integration Status Checks (Protocol 66 -> Expected: 200 OK across all 3 connectors)
+# @name cloudinaryStatusCheck
+GET {{baseUrl}}/users/integrations/cloudinary/status HTTP/1.1
+Accept: application/json
+
+###
+# @name googleDriveStatusCheck
+GET {{baseUrl}}/users/integrations/google-drive/status HTTP/1.1
+Accept: application/json
+
+###
+# @name telegramStatusCheck
+GET {{baseUrl}}/users/integrations/telegram/status HTTP/1.1
+Accept: application/json
+
+### 21. Integration Verification, Guarded Toggles, Google Drive OAuth Init & Disconnects (Protocol 66)
+# @name cloudinaryVerifyMissingFields
+POST {{baseUrl}}/users/integrations/cloudinary/verify HTTP/1.1
+Content-Type: application/json
+
+{
+  "cloudName": "demo-cloud"
+}
+
+###
+# @name cloudinaryDisconnectedToggleRejected
+PATCH {{baseUrl}}/users/integrations/cloudinary/toggle HTTP/1.1
+Content-Type: application/json
+
+{
+  "enabled": false
+}
+
+###
+# @name googleDrivePatchConnectRejected
+PATCH {{baseUrl}}/users/integrations/google-drive/connect HTTP/1.1
+Content-Type: application/json
+
+{}
+
+###
+# @name telegramInvalidChannelRejected
+PATCH {{baseUrl}}/users/integrations/telegram/connect HTTP/1.1
+Content-Type: application/json
+
+{
+  "botToken": "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ12345",
+  "managementChatId": "invalid channel!"
+}
+
+###
+# @name googleDriveConnectJson
+GET {{baseUrl}}/users/integrations/google-drive/connect?json=true&returnUrl=%2Fprofile HTTP/1.1
+Accept: application/json
+
+###
+# @name googleDriveVerifyDisconnected
+POST {{baseUrl}}/users/integrations/google-drive/verify HTTP/1.1
+Content-Type: application/json
+
+{}
+
+###
+# @name cloudinaryDisconnectIdempotent
+POST {{baseUrl}}/users/integrations/cloudinary/disconnect HTTP/1.1
+Content-Type: application/json
+
+{}
+
+###
+# @name googleDriveDisconnectIdempotent
+POST {{baseUrl}}/users/integrations/google-drive/disconnect HTTP/1.1
+Content-Type: application/json
+
+{}
+
+###
+# @name telegramDisconnectIdempotent
+POST {{baseUrl}}/users/integrations/telegram/disconnect HTTP/1.1
+Content-Type: application/json
+
+{}
+
+### 22. Password Rotation, Explicit Logout & Re-Login Verification (Protocol 17, 61)
+# @name updatePasswordValid
+PATCH {{baseUrl}}/users/password HTTP/1.1
+Content-Type: application/json
+
+{
+  "currentPassword": "{{testPassword}}",
+  "newPassword": "{{updatedPassword}}",
+  "confirmNewPassword": "{{updatedPassword}}"
+}
+
+###
+# @name logoutSession
+POST {{baseUrl}}/auth/logout HTTP/1.1
+Content-Type: application/json
+
+{}
+
+###
+# @name reloginUpdatedPassword
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "email": "{{testEmail}}",
+  "password": "{{updatedPassword}}"
+}
+
+### 23. Three-Tier Account Deletion & Cookie Purge Teardown (Protocol 42 -> Expected: 200 OK)
+# @name deleteAccountTeardown
+DELETE {{baseUrl}}/users/account HTTP/1.1
+Content-Type: application/json
+
+{
+  "confirmation": "DELETE",
+  "password": "{{updatedPassword}}"
+}
+
+###
+# @name verifySessionPurgedAfterDelete
+GET {{baseUrl}}/users/profile HTTP/1.1
+Accept: application/json

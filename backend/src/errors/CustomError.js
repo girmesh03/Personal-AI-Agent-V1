@@ -11,20 +11,24 @@ import { HTTP_STATUS } from '../utils/constants.js';
  *
  * @class CustomError
  * @extends Error
+ * @property {number} statusCode - HTTP status code emitted by `errorHandler`.
+ * @property {string} errorCode - Machine-readable error code identifier.
+ * @property {Array<object>|null} errors - Optional field validation error array (Protocol 78).
+ * @property {boolean} isOperational - Distinguishes expected operational failures from bugs.
  */
 export class CustomError extends Error {
   /**
    * @param {string} message - Human-readable error description.
    * @param {number} statusCode - Standard HTTP status code.
    * @param {string} errorCode - Machine-readable error code string.
-   * @param {Array<object>|null} [details=null] - Optional detailed validation or context errors.
+   * @param {Array<object>|null} [errors=null] - Optional detailed validation or context errors.
    */
-  constructor(message, statusCode, errorCode, details = null) {
+  constructor(message, statusCode, errorCode, errors = null) {
     super(message);
     this.name = this.constructor.name;
     this.statusCode = statusCode;
     this.errorCode = errorCode;
-    this.details = details;
+    this.errors = errors;
     this.isOperational = true;
 
     Error.captureStackTrace(this, this.constructor);
@@ -41,10 +45,10 @@ export class BadRequestError extends CustomError {
   /**
    * @param {string} [message='Invalid request data. Please check your inputs.'] - Error message.
    * @param {string} [errorCode='BAD_REQUEST'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'Invalid request data. Please check your inputs.', errorCode = 'BAD_REQUEST', details = null) {
-    super(message, HTTP_STATUS.BAD_REQUEST, errorCode, details);
+  constructor(message = 'Invalid request data. Please check your inputs.', errorCode = 'BAD_REQUEST', errors = null) {
+    super(message, HTTP_STATUS.BAD_REQUEST, errorCode, errors);
   }
 }
 
@@ -59,10 +63,10 @@ export class UnauthenticatedError extends CustomError {
   /**
    * @param {string} [message='Please log in to continue.'] - Error message.
    * @param {string} [errorCode='UNAUTHENTICATED'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'Please log in to continue.', errorCode = 'UNAUTHENTICATED', details = null) {
-    super(message, HTTP_STATUS.UNAUTHENTICATED, errorCode, details);
+  constructor(message = 'Please log in to continue.', errorCode = 'UNAUTHENTICATED', errors = null) {
+    super(message, HTTP_STATUS.UNAUTHENTICATED, errorCode, errors);
   }
 }
 
@@ -76,10 +80,10 @@ export class ForbiddenError extends CustomError {
   /**
    * @param {string} [message='You do not have permission to access this resource.'] - Error message.
    * @param {string} [errorCode='FORBIDDEN'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'You do not have permission to access this resource.', errorCode = 'FORBIDDEN', details = null) {
-    super(message, HTTP_STATUS.FORBIDDEN, errorCode, details);
+  constructor(message = 'You do not have permission to access this resource.', errorCode = 'FORBIDDEN', errors = null) {
+    super(message, HTTP_STATUS.FORBIDDEN, errorCode, errors);
   }
 }
 
@@ -93,10 +97,10 @@ export class NotFoundError extends CustomError {
   /**
    * @param {string} [message='The requested endpoint or resource was not found.'] - Error message.
    * @param {string} [errorCode='NOT_FOUND'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'The requested endpoint or resource was not found.', errorCode = 'NOT_FOUND', details = null) {
-    super(message, HTTP_STATUS.NOT_FOUND, errorCode, details);
+  constructor(message = 'The requested endpoint or resource was not found.', errorCode = 'NOT_FOUND', errors = null) {
+    super(message, HTTP_STATUS.NOT_FOUND, errorCode, errors);
   }
 }
 
@@ -110,10 +114,10 @@ export class ConflictError extends CustomError {
   /**
    * @param {string} [message='A resource with this information already exists.'] - Error message.
    * @param {string} [errorCode='CONFLICT'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'A resource with this information already exists.', errorCode = 'CONFLICT', details = null) {
-    super(message, HTTP_STATUS.CONFLICT, errorCode, details);
+  constructor(message = 'A resource with this information already exists.', errorCode = 'CONFLICT', errors = null) {
+    super(message, HTTP_STATUS.CONFLICT, errorCode, errors);
   }
 }
 
@@ -126,15 +130,15 @@ export class ConflictError extends CustomError {
 export class ValidationError extends CustomError {
   /**
    * @param {string} [message='Please check the entered information and correct any validation issues.'] - Error message.
-   * @param {Array<object>|null} [details=null] - Field-specific validation error objects.
+   * @param {Array<object>|null} [errors=null] - Field-specific validation error objects.
    * @param {string} [errorCode='VALIDATION_ERROR'] - Machine-readable error code.
    */
   constructor(
     message = 'Please check the entered information and correct any validation issues.',
-    details = null,
+    errors = null,
     errorCode = 'VALIDATION_ERROR'
   ) {
-    super(message, HTTP_STATUS.VALIDATION, errorCode, details);
+    super(message, HTTP_STATUS.VALIDATION, errorCode, errors);
   }
 }
 
@@ -148,10 +152,10 @@ export class TooManyRequestsError extends CustomError {
   /**
    * @param {string} [message='Too many requests. Please wait a moment and try again.'] - Error message.
    * @param {string} [errorCode='TOO_MANY_REQUESTS'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'Too many requests. Please wait a moment and try again.', errorCode = 'TOO_MANY_REQUESTS', details = null) {
-    super(message, HTTP_STATUS.TOO_MANY_REQUESTS, errorCode, details);
+  constructor(message = 'Too many requests. Please wait a moment and try again.', errorCode = 'TOO_MANY_REQUESTS', errors = null) {
+    super(message, HTTP_STATUS.TOO_MANY_REQUESTS, errorCode, errors);
   }
 }
 
@@ -165,10 +169,10 @@ export class InternalServerError extends CustomError {
   /**
    * @param {string} [message='Something went wrong on our end. Please try again later.'] - Error message.
    * @param {string} [errorCode='INTERNAL_SERVER_ERROR'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'Something went wrong on our end. Please try again later.', errorCode = 'INTERNAL_SERVER_ERROR', details = null) {
-    super(message, HTTP_STATUS.INTERNAL_SERVER_ERROR, errorCode, details);
+  constructor(message = 'Something went wrong on our end. Please try again later.', errorCode = 'INTERNAL_SERVER_ERROR', errors = null) {
+    super(message, HTTP_STATUS.INTERNAL_SERVER_ERROR, errorCode, errors);
   }
 }
 
@@ -182,10 +186,10 @@ export class BadGatewayError extends CustomError {
   /**
    * @param {string} [message='The service is temporarily unavailable. Please try again later.'] - Error message.
    * @param {string} [errorCode='BAD_GATEWAY'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'The service is temporarily unavailable. Please try again later.', errorCode = 'BAD_GATEWAY', details = null) {
-    super(message, HTTP_STATUS.BAD_GATEWAY, errorCode, details);
+  constructor(message = 'The service is temporarily unavailable. Please try again later.', errorCode = 'BAD_GATEWAY', errors = null) {
+    super(message, HTTP_STATUS.BAD_GATEWAY, errorCode, errors);
   }
 }
 
@@ -199,10 +203,10 @@ export class ServiceUnavailableError extends CustomError {
   /**
    * @param {string} [message='The service is temporarily unavailable. Please try again later.'] - Error message.
    * @param {string} [errorCode='SERVICE_UNAVAILABLE'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'The service is temporarily unavailable. Please try again later.', errorCode = 'SERVICE_UNAVAILABLE', details = null) {
-    super(message, HTTP_STATUS.SERVICE_UNAVAILABLE, errorCode, details);
+  constructor(message = 'The service is temporarily unavailable. Please try again later.', errorCode = 'SERVICE_UNAVAILABLE', errors = null) {
+    super(message, HTTP_STATUS.SERVICE_UNAVAILABLE, errorCode, errors);
   }
 }
 
@@ -216,10 +220,10 @@ export class GatewayTimeoutError extends CustomError {
   /**
    * @param {string} [message='The request timed out. Please try again later.'] - Error message.
    * @param {string} [errorCode='GATEWAY_TIMEOUT'] - Machine-readable error code.
-   * @param {Array<object>|null} [details=null] - Optional error details.
+   * @param {Array<object>|null} [errors=null] - Optional error details.
    */
-  constructor(message = 'The request timed out. Please try again later.', errorCode = 'GATEWAY_TIMEOUT', details = null) {
-    super(message, HTTP_STATUS.GATEWAY_TIMEOUT, errorCode, details);
+  constructor(message = 'The request timed out. Please try again later.', errorCode = 'GATEWAY_TIMEOUT', errors = null) {
+    super(message, HTTP_STATUS.GATEWAY_TIMEOUT, errorCode, errors);
   }
 }
 

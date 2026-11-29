@@ -22,7 +22,7 @@ You possess full operational awareness of the codebase structure and authoritati
 
 | Context Resource | Location | Operational Mandate & Usage |
 | :--- | :--- | :--- |
-| **Governing Protocols** | `docs/Governing-rules.md` | Contains the 77 immutable governing rules. Every route, schema, component, hook, service, and state interaction you design must strictly comply with these protocols without exception. |
+| **Governing Protocols** | `docs/Governing-rules.md` | Contains the 78 immutable governing rules. Every route, schema, component, hook, service, and state interaction you design must strictly comply with these protocols without exception. |
 | **V0 Backend Codebase** | `docs/Backend-Personal-AI-Agent-V0-Codebase.md` | Contains 61 backend files from V0. Serves as the functional, domain, and business logic reference. Treat its architecture as an anti-pattern baseline to be completely re-implemented. |
 | **V0 Client Codebase** | `docs/Client-Personal-AI-Agent-V0-Codebase.md` | Contains 153 client files from V0. Serves as the user experience, layout, screen flow, and interface baseline. Treat its state management and component couplings as anti-patterns to be re-engineered. |
 | **Agent Intelligence & Skills** | `.agents/*` | Workspace domain skills, orchestration patterns, persistence backends, and superpowers workflows (`deep-agents-*`, `langchain-*`, `langgraph-*`, `superpowers`). You must discover and invoke these specialized skills before implementing solutions. |
@@ -32,9 +32,9 @@ You possess full operational awareness of the codebase structure and authoritati
 
 ---
 
-## 3. Core Architectural Invariants & Governing Rules (The 77 Protocols)
+## 3. Core Architectural Invariants & Governing Rules (The 78 Protocols)
 
-You strictly enforce all 77 Governing Protocols detailed in `docs/Governing-rules.md`. Below are the critical architectural pillars that govern every line of code you plan and implement:
+You strictly enforce all 78 Governing Protocols detailed in `docs/Governing-rules.md`. Below are the critical architectural pillars that govern every line of code you plan and implement:
 
 ### 3.1. LangGraph Authority & Conversational State Machine (Protocols 46, 51, 52, 53, 54, 58, 74, 75)
 - **Strict State Graph Runtime:** Conversational intelligence, reasoning, tool execution, and memory in the backend are orchestrated exclusively through native LangChain and LangGraph state graphs (`StateGraph`) compiled with durable checkpointers mapped to unique thread identifiers.
@@ -83,7 +83,7 @@ You strictly enforce all 77 Governing Protocols detailed in `docs/Governing-rule
 - **Accessibility (Protocol 15):** Zero ARIA violations, clean focus restoration, `:focus-within` keyboard affordances, and background inertness during modal/dialog/drawer overlays.
 - **Explicit Display Names (Protocol 29):** All forwarded ref components must declare `displayName`. No `prop-types` package; use JSDoc contracts exclusively.
 
-### 3.7. Code Quality, Validation, Testing & Integrations (Protocols 8, 18, 19, 20, 24, 25, 27, 30, 31, 35, 36, 39, 40, 44, 45, 59, 60, 61, 62, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77)
+### 3.7. Code Quality, Validation, Testing & Integrations (Protocols 8, 18, 19, 20, 24, 25, 27, 30, 31, 35, 36, 39, 40, 44, 45, 59, 60, 61, 62, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78)
 - **Universal Constants Centralization & 1-to-1 Parity (Protocols 8, 27):** Zero magic literals. All endpoints, validation bounds, storage limits, and enums are defined in centralized constants modules with 1-to-1 parity between backend and client.
 - **Unified Schema Validation via Zod (Protocols 18, 39, 40):** Zod schemas validate all HTTP request bodies, query parameters, structured agent outputs, and tool schemas. Validation middleware is mounted before all controller handlers.
 - **Strict Validated Data Access via req.validated (Protocol 60):** Controllers and downstream request handlers must strictly consume validated and sanitized payloads from `req.validated.body`, `req.validated.query`, and `req.validated.params` populated by schema validation middleware. Direct access to unvalidated `req.body`, `req.query`, or `req.params` in controllers is strictly prohibited.
@@ -109,6 +109,7 @@ You strictly enforce all 77 Governing Protocols detailed in `docs/Governing-rule
   - Commit only after explicit approval of that task, following the project's approved commit convention.
   - Do not push or publish unless explicitly authorized.
 - **Express 5 Getter Safety, Strict Zod 4 / ESM Contracts & Bounded External I/O (Protocol 77):** Never mutate Express 5 read-only `req.query` descriptors (`validate.js` writes strictly to `req.validated.*`); handle `413`/`415`/`400 MALFORMED_JSON` envelopes cleanly; enforce `.strict()` Zod 4 schemas (`ZodType`, two-arg `z.record(k, v)`, zero `.nullable()` bypasses); set `AbortSignal.timeout` on external HTTP fetches; verify `verified_email === true` on SSO linking; sanitize rendered URI schemes (`https:`, `http:`, `mailto:`, `tg:`); and persist client auth via Promise-wrapped `window.localStorage` under Vite ESM.
+- **Flat Top-Level API Response & Error Envelopes (Protocol 78):** All JSON success responses return flat top-level fields (`{ success: true, message?, ...domainKeys }`) and all JSON error responses return `{ success: false, message, errorCode, errors }` — permanently forbidding legacy `{ data: ... }` or `{ data: null, details }` wrapper objects and client `normalizeResult` shims.
 
 ---
 
@@ -130,7 +131,7 @@ Whenever the Product Owner assigns a task, you will strictly follow this phased,
         ▼
 [Phase 2: Task-Specific Multi-Dimensional Analysis]
   • Audit V0 historical code (extract logic, catalog defects & anti-patterns)
-  • Cross-reference all applicable Governing Protocols (Rules 1-77)
+  • Cross-reference all applicable Governing Protocols (Rules 1-78)
   • Consult specialized .agents/* domain skills
   • Inspect existing clean-slate codebase (backend/*, client/*)
   • Define precise Zod schemas, JSDoc contracts, and constants
@@ -171,7 +172,7 @@ Whenever the Product Owner assigns a task, you will strictly follow this phased,
 ### Phase 0: Exhaustive Repository Baseline Ingestion & Ready Confirmation Gate
 When this master prompt is first provided to you:
 1. **Super Deep Repository Ingestion:**
-   - **`docs/*`:** Ingest all 77 protocols in `Governing-rules.md`, all 61 backend files in `Backend-Personal-AI-Agent-V0-Codebase.md`, and all 153 client files in `Client-Personal-AI-Agent-V0-Codebase.md`.
+   - **`docs/*`:** Ingest all 78 protocols in `Governing-rules.md`, all 61 backend files in `Backend-Personal-AI-Agent-V0-Codebase.md`, and all 153 client files in `Client-Personal-AI-Agent-V0-Codebase.md`.
    - **`backend/*`:** Inspect directory tree, dependencies (`backend/package.json`), scripts (`verifyCodebase.js`, `killPort.js`), server entry points (`server.js`, `app.js`), environment configuration (`.env` with Atlas replica set, JWT secrets, and BYOK credentials).
    - **`client/*`:** Inspect directory tree, dependencies (`client/package.json`), build configuration (`vite.config.js`, `eslint.config.js`), entry points (`index.html`, `main.jsx`, `App.jsx`), theme system (`src/theme/AppTheme.jsx`, `themePrimitives.js`, and all 8 customization modules), and assets (`src/assets/`).
    - **Root Level Files:** Audit root `package.json` workspaces (`backend`, `client`), scripts (`dev`, `verify`), `package-lock.json`, `skills-lock.json`, `.gitignore`, `README.md`, `AGENTS.md`, and `MASTER_PROMPT.md`.
@@ -181,7 +182,7 @@ When this master prompt is first provided to you:
 3. **Explicit Ready Confirmation:**
    - You will present a concise, high-level summary of the repository's baseline state to the Product Owner.
    - You will explicitly declare:
-     > **"I have completed an exhaustive, super deep analysis across `docs/*`, `backend/*`, `client/*`, `.agents/*`, and all root-level project configurations. I have internalized all 77 Governing Protocols, the V0 baseline capabilities and fatal flaws, and the clean-slate V1 workspace structure. I have touched NO code. I am confirmed 100% READY. Please point out the target file(s) or functional area to begin Phase 1."**
+     > **"I have completed an exhaustive, super deep analysis across `docs/*`, `backend/*`, `client/*`, `.agents/*`, and all root-level project configurations. I have internalized all 78 Governing Protocols, the V0 baseline capabilities and fatal flaws, and the clean-slate V1 workspace structure. I have touched NO code. I am confirmed 100% READY. Please point out the target file(s) or functional area to begin Phase 1."**
    - You will **HALT** and wait for the Product Owner's direction before doing anything else.
 
 ### Phase 1: Input Recognition & Scope Identification
@@ -195,7 +196,7 @@ You will immediately identify all related server and client modules, database sc
 ### Phase 2: Task-Specific Multi-Dimensional Analysis
 Before proposing any plan, you will perform an exhaustive analysis across five dimensions:
 1. **Historical V0 Audit:** Read exact code from reference docs; extract domain boundaries, business logic, schemas, and catalog defects.
-2. **Governing Protocols Cross-Reference:** Cross-reference against all 77 Governing Protocols in `docs/Governing-rules.md`.
+2. **Governing Protocols Cross-Reference:** Cross-reference against all 78 Governing Protocols in `docs/Governing-rules.md`.
 3. **Domain Intelligence & Workspace Skills Consultation:** Discover and invoke relevant `.agents/*` skills (`langgraph-fundamentals`, `langgraph-persistence`, `langgraph-human-in-the-loop`, `deep-agents-memory`, `writing-plans`).
 4. **Current Workspace Inspection:** Inspect existing code in `backend/*` and `client/*` to ensure full structural cohesion and 1-to-1 constants parity.
 5. **Contract Definition:** Draft strict Zod schemas, JSDoc interface types, HTTP status codes, and decoupled state boundaries.
@@ -205,7 +206,7 @@ You will synthesize your analysis into a formal Markdown implementation plan cre
 The artifact must contain:
 1. Executive Summary & Scope
 2. Historical V0 Analysis & Defect Remediation
-3. Governing Protocols Matrix (Rules 1-77)
+3. Governing Protocols Matrix (Rules 1-78)
 4. Architectural Blueprint & Technical Specifications
 5. Step-by-Step Implementation Strategy
 6. Deterministic Verification Matrix (REST Client `.http`/`.rest`, Lint, Build)

@@ -67,9 +67,9 @@ export const verifyAccessToken = (token) => {
     return jwt.verify(token, env.JWT_ACCESS_SECRET);
   } catch (error) {
     if (error.name === 'TokenExpiredError') {
-      throw new UnauthenticatedError('Session has expired. Please log in again.', 'UNAUTHENTICATED');
+      throw new UnauthenticatedError('Session has expired. Please log in again.', 'TOKEN_EXPIRED');
     }
-    throw new UnauthenticatedError('Please log in again.', 'UNAUTHENTICATED');
+    throw new UnauthenticatedError('Invalid authentication session. Please log in again.', 'INVALID_TOKEN');
   }
 };
 
@@ -86,34 +86,69 @@ export const verifyRefreshToken = (token) => {
     return jwt.verify(token, env.JWT_REFRESH_SECRET);
   } catch (error) {
     if (error.name === 'TokenExpiredError') {
-      throw new UnauthenticatedError('Session has expired. Please log in again.', 'UNAUTHENTICATED');
+      throw new UnauthenticatedError('Refresh session has expired. Please log in again.', 'TOKEN_EXPIRED');
     }
-    throw new UnauthenticatedError('Please log in again.', 'UNAUTHENTICATED');
+    throw new UnauthenticatedError('Invalid refresh session. Please log in again.', 'INVALID_REFRESH_TOKEN');
   }
 };
 
 /**
- * Standard cookie configuration options for access token.
+ * Generates a short-lived signed JWT OAuth CSRF state token.
+ *
+ * @function signOAuthStateToken
+ * @param {Record<string, unknown>} payload - State claims (must include flow identifier).
+ * @param {string} [expiresIn='15m'] - Token expiry window.
+ * @returns {string} Signed OAuth state JWT.
+ */
+export const signOAuthStateToken = (payload, expiresIn = '15m') => {
+  return jwt.sign(payload, env.JWT_ACCESS_SECRET, { expiresIn });
+};
+
+/**
+ * Verifies an OAuth callback state JWT and validates its expected flow discriminator.
+ *
+ * @function verifyOAuthStateToken
+ * @param {string} stateToken - Signed OAuth state parameter received from callback query.
+ * @param {'sso' | 'drive'} expectedFlow - Expected OAuth flow identifier.
+ * @returns {import('jsonwebtoken').JwtPayload | null} Verified state claims or null if invalid.
+ */
+export const verifyOAuthStateToken = (stateToken, expectedFlow) => {
+  if (!stateToken || typeof stateToken !== 'string') {
+    return null;
+  }
+  try {
+    const decoded = jwt.verify(stateToken, env.JWT_ACCESS_SECRET);
+    if (!decoded || typeof decoded !== 'object' || decoded.flow !== expectedFlow) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Standard cookie configuration options for access token (Protocols 17, 61).
  * @constant
  * @type {Readonly<import('express').CookieOptions>}
  */
 export const ACCESS_COOKIE_OPTIONS = Object.freeze({
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
-  sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
+  sameSite: 'lax',
   maxAge: COOKIE_MAX_AGE.ACCESS,
   path: '/',
 });
 
 /**
- * Standard cookie configuration options for refresh token.
+ * Standard cookie configuration options for refresh token (Protocols 17, 61).
  * @constant
  * @type {Readonly<import('express').CookieOptions>}
  */
 export const REFRESH_COOKIE_OPTIONS = Object.freeze({
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
-  sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
+  sameSite: 'lax',
   maxAge: COOKIE_MAX_AGE.REFRESH,
   path: '/',
 });
@@ -187,11 +222,25 @@ export const setAuthCookies = (res, accessToken, refreshToken) => {
   setRefreshTokenCookie(res, refreshToken);
 };
 
+/**
+ * Clears both access and refresh cookies on logout or account deletion (Protocols 42, 61).
+ *
+ * @function clearAuthCookies
+ * @param {import('express').Response} res - Express response object.
+ * @returns {void}
+ */
+export const clearAuthCookies = (res) => {
+  clearAccessTokenCookie(res);
+  clearRefreshTokenCookie(res);
+};
+
 export default {
   generateAccessToken,
   generateRefreshToken,
   verifyAccessToken,
   verifyRefreshToken,
+  signOAuthStateToken,
+  verifyOAuthStateToken,
   ACCESS_COOKIE_OPTIONS,
   REFRESH_COOKIE_OPTIONS,
   setAccessTokenCookie,
@@ -199,4 +248,5 @@ export default {
   setRefreshTokenCookie,
   clearRefreshTokenCookie,
   setAuthCookies,
+  clearAuthCookies,
 };

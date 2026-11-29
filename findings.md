@@ -19,7 +19,7 @@ Use this file as the durable knowledge base for discoveries, evidence, and decis
   11. `backend/src/utils/constants.js`
   12. `backend/src/utils/token.js`
   13. `backend/src/models/User.js`
-- Comply strictly with all 77 Governing Protocols in `docs/Governing-rules.md`.
+- Comply strictly with all 78 Governing Protocols in `docs/Governing-rules.md`.
 - Eradicate fatal architectural flaws of V0 (unhandled rejections, static unauthenticated `/uploads`, exposed secrets, missing retry backoff, hardcoded durations).
 - Never use or reference `@langchain/google-genai`.
 - Keep shared cross-layer validation, AI provider/model rosters, capability matrices, speech defaults, and `HTTP_STATUS` (`NETWORK: 0`, `VALIDATION: 422`) in strict 1-to-1 parity across `backend/src/utils/constants.js` and `client/src/utils/constants.js`; keep `BCRYPT_SALT_ROUNDS`, `JWT_EXPIRY`, and `COOKIE_MAX_AGE` backend-only.
@@ -84,11 +84,35 @@ Use this file as the durable knowledge base for discoveries, evidence, and decis
 
 ## Resources
 
-- `docs/Governing-rules.md`: All 77 Governing Protocols.
+- `docs/Governing-rules.md`: All 78 Governing Protocols.
 - `docs/directory-structure.md`: Current clean-slate codebase directory tree.
-- `docs/Backend-Personal-AI-Agent-V0-Codebase.md`: Historical functional reference.
-- `backend/tests/phase1-foundation.http`: Authoritative REST Client specification for Phase 1.
+- `docs/Backend-Personal-AI-Agent-V0-Codebase.md`: Historical V0 backend reference.
+- `docs/Client-Personal-AI-Agent-V0-Codebase.md`: Historical V0 client reference.
+- `backend/tests/http/phase1-foundation.http`: Authoritative REST Client specification for Phase 1.
+- `backend/tests/http/phase2-auth-user.http`: Authoritative REST Client specification for Phase 2.
 
 ---
 
-*Subsequent phases will append new research findings, technical decisions, and issues below.*
+### Phase 2 Discoveries & Technical Decisions
+
+| Decision / Discovery | Rationale |
+| :--- | :--- |
+| Flat Top-Level Response & Error Envelopes (`Protocol 78`) | Eliminated `{ data: ... }` and `{ data: null, details }` nesting on all endpoints and `errorHandler.js` so RTK Query reads `response.user` and `err.data.errors` directly without client-side `normalizeResult`. |
+| Option A Direct-to-Cloudinary Signed Avatar Flow | Replaced V0 Base64 / `/uploads/avatars` flow with `POST /users/avatar/signature` (`403 CLOUDINARY_NOT_CONFIGURED` fail-closed), direct WebP Blob FormData upload to Cloudinary, and strict `https://res.cloudinary.com/<cloudName>/image/upload/...` URL ownership check on `PATCH /users/avatar`. |
+| Express 5 Getter Safety & RFC 9207 OAuth Callback Query Parity | In-place `mongoSanitize.sanitize` preserves read-only `req.query` getters (`Protocol 77`), while adding `iss` (plus issuer check `https://accounts.google.com`) and `error_uri` onto strict Google SSO/Drive callback schemas resolves `422 VALIDATION_ERROR`. |
+| Synchronous RTK Query Session Sync (`authSlice` `extraReducers`) | Updating `auth.user` / `isAuthenticated` synchronously on fulfilled `getProfile` / auth mutations eliminates the single-render redirect race back to `/login` when returning on `/dashboard?auth=sso`. |
+| MUI v9 `Stack`, `Grid` & `Typography` System Prop Compliance | Material UI v9 does not strip `alignItems`, `justifyContent`, `flexWrap`, `flexShrink`, or `textAlign` when passed as top-level JSX props on `Stack`/`Grid`/`Typography`; placing alignment props strictly inside `sx` (and using `align` on `Typography`) removes all DOM prop warnings cleanly. |
+| React 19 ESLint Rules (`set-state-in-effect` & `refs`) | Eliminated effect-driven `setState` cascades and render-time ref access in Profile tabs via keyed child editors (`AgentConfigEditorForm`, `DirectivesEditorForm`) and pure monotonic local ID generators. |
+| MUI v9 (`@mui/material@9.5.0`) Theme Surface & Layout Geometry Audit | Confirmed via MUI v9 docs that `Box`, `Stack`, `Grid`, `Link`, and `Typography` drop all system props (`alignItems`, `justifyContent`, `flexWrap`, `fontWeight`, `lineHeight`, `display`, etc. MUST sit inside `sx`, except `Typography` `align`); harmonized `surfaces.js` (`MuiCard p:16` / `MuiCardContent p:0`), `inputs.js` (`MuiIconButton size="small"` `2.25rem`), `dataDisplay.js` (`MuiListItem .MuiButtonBase-root` opacity & `MuiChip` height), `navigation.js` (`MuiTab` `marginBottom: 8px`), and Vite `react-refresh/only-export-components` rules. |
+
+---
+
+### Phase 2 Remediation Discoveries (2026-11-29)
+
+| Discovery / Fix | Rationale |
+| :--- | :--- |
+| Theme-Native `MuiCard` + Bare `<CardContent>` | `surfaces.js:102` sets `'&:last-child': { paddingBottom: 0 }` on `MuiCardContent`; placing `p: 0` on `<Card>` and padding onto `<CardContent>` collapsed card bottom padding to `0px`. Removing `p: 0` and padding `<Card>` directly with bare `<CardContent>` fixes spacing across all pages cleanly without touching `client/src/theme/*`. |
+| `<FormControl>` + `<FormLabel>` Over Floating `InputLabel` | Floating MUI labels paired with `startAdornment` icons cramped label text against the leading icon; using explicit `<FormControl>` + `<FormLabel>` matches `inputs.js` cleanly across Auth and Profile tabs. |
+| Extracted Shared `<InfoCallout>` Component | `feedback.js:13-29` overrides `MuiAlert` with orange styling even on info alerts; `<InfoCallout>` renders theme-token (`alpha(theme.palette[tone].main, ...)`) info/warning/error callouts with `flex-start` icon alignment cleanly. |
+| Sidebar Single-Drawer & Right-Opening `MuiAvatarMenu` | Mounting only active Drawer per breakpoint avoids duplicate DOM/ARIA landmarks and inherits `navigation.js` `background.default`; sidebar `<Menu>` unconditionally anchors `{ vertical: 'bottom', horizontal: 'right' }` -> `transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}` so expanded drawers never open leftward. |
+| Reset Defaults & Pure VS Code REST Client Hygiene | `DirectivesEditorForm` stores local `defaultSingle`/`defaultMulti` state cleared alongside `templateResetKey` so Reset Defaults does not resurrect prior server templates; `.http` suites use pure VS Code REST Client syntax free of JetBrains `> {% %}` script blocks. |

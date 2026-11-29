@@ -4,15 +4,15 @@ Use this file as the durable roadmap for the task. Create it before complex work
 
 ## Goal
 
-Systematically re-engineer the functional capabilities of historical V0 into a production-grade, clean-slate Express 5 / React 19 / LangGraph V1 platform adhering strictly to all 77 Governing Protocols.
+Systematically re-engineer the functional capabilities of historical V0 into a production-grade, clean-slate Express 5 / React 19 / LangGraph V1 platform adhering strictly to all 78 Governing Protocols.
 
 ## Next Step
 
-Await Product Owner authorization for Git commit on `phase-1-baseline`, then await Product Owner direction for the next phase.
+Await Product Owner pointer to Phase 3 target V0 files or domain scope on `main`.
 
 ## Current Phase
 
-Phase 1 (Completed & Verified)
+Phase 2: Auth, User, Profile & Frontend Foundation (Complete & Merged into `main`)
 
 ## Phases
 
@@ -31,6 +31,20 @@ Phase 1 (Completed & Verified)
 - [x] Document current codebase tree in `docs/directory-structure.md`
 - [x] Align `backend/tests/phase1-foundation.http` assertions with exact live server JSON envelopes
 - [x] Re-verify post-edit checks (`verify`, client `lint`, live REST scenarios, and client dev boot)
+- **Status:** complete
+
+### Phase 2: Auth, User, Profile, Integrations & Frontend Foundation
+
+- [x] Synchronize clean-slate directory map (`docs/directory-structure.md`) and ratify flat envelope rule (`Protocol 78` in `docs/Governing-rules.md`) on branch `phase-2-auth-user`
+- [x] Upgrade Express 5 core (`env.js`, `crypto.js`, `token.js`, `CustomError.js`, `User.js`, `authMiddleware.js`, `errorHandler.js`, `app.js`, `constants.js`, `package.json`) with cookie-only auth, AES-256-GCM key derivation, body-parser guards (`400/413/415`), and in-place Mongo sanitization
+- [x] Implement Zod 4 `.strict()` validation middleware (`validate.js` -> `req.validated`) and auth/user/integration validators (including RFC 9207 `iss` support on Google OAuth callbacks)
+- [x] Implement native-fetch cloud services (`storageService.js`, `googleDriveService.js`, `telegramService.js`), `authService.js`, `userService.js`, controllers, and RESTful routes (`/auth`, `/users`, `/users/integrations/:service/*`)
+- [x] Relocate/update `tests/http/phase1-foundation.http` and author `tests/http/phase2-auth-user.http` plus automated `node:test` suites (`tests/integration/phase1-foundation.test.js`, `tests/integration/phase2-auth-user.test.js`) with `*@operon-test.local` teardown hygiene
+- [x] Implement client Redux Toolkit store (`redux/app/store.js`, `redux/features/{apiSlice,authSlice,userSlice}.js`) with single-flight cookie refresh mutex, zero response normalization (`Protocol 78`), and synchronous `extraReducers` session hydration
+- [x] Implement router, guards, public/protected layouts (`ProtectedLayout`, `PublicLayout`, `MuiSidebar`, `Logo`, `ThemeToggle`), 12 reusable Material UI v9 components (incl. shared `MuiIntegrationCard`), Landing showcase, Auth views, 6-tab Profile workspace (`Option A Direct-to-Cloudinary`, unified BYOK `agent-config`, canonical `userInstructions`, Three-Tier account deletion), and 7 `MuiEmptyState` placeholder pages
+- [x] Fix Google SSO callback `iss` 422, synchronous SSO hydration redirect race, MUI v9 `Stack`/`Grid`/`Typography` DOM-prop warnings, React 19 `eslint-plugin-react-hooks` checks, and modal focus restoration props
+- [x] Execute Phase 2 Remediation: complete `uploadBufferToDrive` / `ensureRootFolder` / `DRIVE_SCOPES`, restore `-100` negative Telegram normalization + clear validation, consolidate explicit `integrationController` errors & `ZodType`/JSDoc contracts, rewrite `.http` suites in pure VS Code REST Client syntax + expand 10-test `node:test` integration parity, fix `baseQueryWithReauth` `INVALID_CREDENTIALS`, unblock Landing `/`, restore `100dvh` + `useNavigation()` fallback, refactor `MuiSidebar` to single theme-native Drawer + `<List>`/`<ListItemText>`, fix `MuiAvatarMenu` right-opening `transformOrigin` + `useId()`, strip overriding `MuiCard`/`<Tabs>` CSS fights cleanly using `client/src/theme/*` natively + `<FormLabel>` + `<InfoCallout>` + `flex-start` icon alignment, remove `ProfileHeaderHero` Back button, fix `ProfileDirectivesTab` Reset Defaults & `ProfileAgentConfigTab` blank persona reset, and sync `78`-protocol docs
+- [x] Verify backend syntax (`npm run verify --workspace=backend`), automated integration tests (`npm run test:all --workspace=backend`), client lint (`npm run lint --workspace=client`), and root production verify (`npm run verify` with `client/dist/` cleaned)
 - **Status:** complete
 
 *(Next phases will be appended here as designated by the Product Owner without overriding).*
@@ -74,5 +88,5 @@ Phase 1 (Completed & Verified)
 
 ## Notes
 
-- All changes remain uncommitted on branch `phase-1-baseline` until explicit Product Owner authorization (Protocol 25 & 59).
+- Phase 1 and Phase 2 deliverables are verified and merged cleanly into `main` under explicit Product Owner authorization (Protocols 25 & 59).
 - Subsequent phases will be appended sequentially to this file as they are initiated.

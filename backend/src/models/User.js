@@ -10,6 +10,7 @@ import bcrypt from 'bcryptjs';
 import {
   USER_NAME_LENGTH,
   PASSWORD_MIN_LENGTH,
+  POSITION_MAX_LENGTH,
   EMAIL_REGEX,
   AUTH_PROVIDERS,
   SUPPORTED_AUTH_PROVIDERS,
@@ -50,10 +51,70 @@ const BCRYPT_SALT_ROUNDS = 12;
  */
 
 /**
+ * @typedef {object} IUserSettingsTts
+ * @property {string} amharicVoice - Preferred Addis Voices 2 Amharic voice identifier.
+ * @property {string} englishVoice - Preferred Addis Voices 2 English voice identifier.
+ * @property {number} speed - Speech narration speed multiplier (`0.75`..`1.5`).
+ * @property {boolean} autoPlay - Auto-play preference for newly generated responses.
+ */
+
+/**
+ * @typedef {object} IUserSettingsReportTemplates
+ * @property {string|null} singleBranch - Optional custom single-branch Markdown report template.
+ * @property {string|null} multiBranch - Optional custom multi-branch Markdown digest template.
+ */
+
+/**
+ * @typedef {object} IUserSettingsApiKeys
+ * @property {boolean} hasGeminiKey - Presence flag indicating encrypted Google Gemini BYOK key.
+ * @property {boolean} hasAddisKey - Presence flag indicating encrypted Addis AI BYOK key.
+ * @property {string|null} [geminiApiKey] - Envelope-encrypted Gemini API key (`select: false`).
+ * @property {string|null} [addisApiKey] - Envelope-encrypted Addis API key (`select: false`).
+ */
+
+/**
+ * @typedef {object} IUserIntegrations
+ * @property {{
+ *   connected: boolean,
+ *   enabled: boolean,
+ *   cloudName: string|null,
+ *   apiKey: string|null,
+ *   apiSecret?: string|null,
+ *   connectedAt: Date|null
+ * }} cloudinary - BYOK Cloudinary workspace state.
+ * @property {{
+ *   connected: boolean,
+ *   enabled: boolean,
+ *   email: string|null,
+ *   accessToken?: string|null,
+ *   refreshToken?: string|null,
+ *   expiryDate?: number|null,
+ *   scope: string[],
+ *   rootFolderId: string|null,
+ *   connectedAt: Date|null
+ * }} googleDrive - Google Drive OAuth connector state.
+ * @property {{
+ *   connected: boolean,
+ *   enabled: boolean,
+ *   botToken?: string|null,
+ *   botUsername: string|null,
+ *   managementChatId: string|null,
+ *   maintenanceChatId: string|null,
+ *   generalChatId: string|null,
+ *   defaultFormat: 'text' | 'image',
+ *   imageCardOptions: Record<string, any>,
+ *   connectedAt: Date|null
+ * }} telegram - Telegram Bot connector state.
+ */
+
+/**
  * @typedef {object} IUserSettings
  * @property {string} sttEngine - Default Speech-to-Text engine.
  * @property {IUserSettingsAgentConfig} agentConfig - Agent persona and default reasoning configuration.
+ * @property {IUserSettingsTts} tts - Text-to-speech preferences.
+ * @property {IUserSettingsReportTemplates} reportTemplates - Report structure layout templates.
  * @property {IUserSettingsDirectives} directives - User vocabulary rules, constraints, and instructions.
+ * @property {IUserSettingsApiKeys} apiKeys - BYOK credential flags and encrypted storage references.
  */
 
 /**
@@ -63,13 +124,67 @@ const BCRYPT_SALT_ROUNDS = 12;
  * @property {string} lastName - User last name (2-50 chars).
  * @property {string} email - Unique lowercase email address.
  * @property {string} password - Bcrypt hashed password (hidden by default).
- * @property {string} position - Job position (default: empty string '').
+ * @property {'local' | 'google' | 'both'} authProvider - Active authentication methods linked to account.
+ * @property {boolean} isPasswordSet - False for passwordless Google SSO accounts until initial password set.
+ * @property {string} position - Job position (default: empty string '', max 100 chars).
  * @property {string|null} avatar - Profile avatar image URL or asset reference placeholder.
- * @property {IUserSettings} settings - User operational settings, STT engine, and directives.
+ * @property {string|null} avatarPublicId - Cloudinary public identifier owning the persisted avatar asset.
+ * @property {IUserSettings} settings - User operational settings, STT/TTS, templates, BYOK flags, and directives.
+ * @property {IUserIntegrations} integrations - Connected third-party cloud service states.
  * @property {string} fullName - Virtual property combining first and last name.
  * @property {Date} createdAt - Timestamp of user creation.
  * @property {Date} updatedAt - Timestamp of last user update.
  */
+
+/**
+ * Shared Mongoose output transform stripping credentials/internal keys
+ * and converting Map structures to plain JSON-serializable objects.
+ *
+ * @function transformUserOutput
+ * @param {unknown} _doc - Source Mongoose document.
+ * @param {Record<string, any>} ret - Serialized plain object.
+ * @returns {Record<string, any>} Sanitized user representation.
+ */
+const transformUserOutput = (_doc, ret) => {
+  delete ret.__v;
+  delete ret.id;
+  delete ret.password;
+
+  if (ret.integrations?.cloudinary) {
+    delete ret.integrations.cloudinary.apiSecret;
+  }
+  if (ret.integrations?.googleDrive) {
+    delete ret.integrations.googleDrive.accessToken;
+    delete ret.integrations.googleDrive.refreshToken;
+    delete ret.integrations.googleDrive.expiryDate;
+  }
+  if (ret.integrations?.telegram) {
+    delete ret.integrations.telegram.botToken;
+  }
+
+  if (ret.settings?.directives?.phraseMappings instanceof Map) {
+    ret.settings.directives.phraseMappings = Object.fromEntries(ret.settings.directives.phraseMappings);
+  }
+
+  if (ret.settings?.apiKeys) {
+    const hasGeminiKey = ret.settings.apiKeys.geminiApiKey !== undefined
+      ? Boolean(ret.settings.apiKeys.geminiApiKey)
+      : Boolean(ret.settings.apiKeys.hasGeminiKey);
+    const hasAddisKey = ret.settings.apiKeys.addisApiKey !== undefined
+      ? Boolean(ret.settings.apiKeys.addisApiKey)
+      : Boolean(ret.settings.apiKeys.hasAddisKey);
+    delete ret.settings.apiKeys.geminiApiKey;
+    delete ret.settings.apiKeys.addisApiKey;
+    ret.settings.apiKeys.hasGeminiKey = hasGeminiKey;
+    ret.settings.apiKeys.hasAddisKey = hasAddisKey;
+  } else if (ret.settings) {
+    ret.settings.apiKeys = {
+      hasGeminiKey: false,
+      hasAddisKey: false,
+    };
+  }
+  return ret;
+};
 
 /** @type {import('mongoose').Schema<IUser>} */
 const userSchema = new mongoose.Schema(
@@ -114,10 +229,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
       trim: true,
+      maxlength: [POSITION_MAX_LENGTH, `Position cannot exceed ${POSITION_MAX_LENGTH} characters.`],
     },
     avatar: {
       type: String,
       default: null,
+    },
+    avatarPublicId: {
+      type: String,
+      default: null,
+      trim: true,
     },
     settings: {
       sttEngine: {
@@ -272,77 +393,11 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: {
       virtuals: true,
-      transform: (_doc, ret) => {
-        delete ret.__v;
-        delete ret.id;
-        delete ret.password;
-        if (ret.integrations?.cloudinary) {
-          delete ret.integrations.cloudinary.apiSecret;
-        }
-        if (ret.integrations?.googleDrive) {
-          delete ret.integrations.googleDrive.accessToken;
-          delete ret.integrations.googleDrive.refreshToken;
-          delete ret.integrations.googleDrive.expiryDate;
-        }
-        if (ret.integrations?.telegram) {
-          delete ret.integrations.telegram.botToken;
-        }
-        if (ret.settings?.apiKeys) {
-          const hasGeminiKey = ret.settings.apiKeys.geminiApiKey !== undefined
-            ? Boolean(ret.settings.apiKeys.geminiApiKey)
-            : Boolean(ret.settings.apiKeys.hasGeminiKey);
-          const hasAddisKey = ret.settings.apiKeys.addisApiKey !== undefined
-            ? Boolean(ret.settings.apiKeys.addisApiKey)
-            : Boolean(ret.settings.apiKeys.hasAddisKey);
-          delete ret.settings.apiKeys.geminiApiKey;
-          delete ret.settings.apiKeys.addisApiKey;
-          ret.settings.apiKeys.hasGeminiKey = hasGeminiKey;
-          ret.settings.apiKeys.hasAddisKey = hasAddisKey;
-        } else if (ret.settings) {
-          ret.settings.apiKeys = {
-            hasGeminiKey: false,
-            hasAddisKey: false,
-          };
-        }
-        return ret;
-      },
+      transform: transformUserOutput,
     },
     toObject: {
       virtuals: true,
-      transform: (_doc, ret) => {
-        delete ret.__v;
-        delete ret.id;
-        delete ret.password;
-        if (ret.integrations?.cloudinary) {
-          delete ret.integrations.cloudinary.apiSecret;
-        }
-        if (ret.integrations?.googleDrive) {
-          delete ret.integrations.googleDrive.accessToken;
-          delete ret.integrations.googleDrive.refreshToken;
-          delete ret.integrations.googleDrive.expiryDate;
-        }
-        if (ret.integrations?.telegram) {
-          delete ret.integrations.telegram.botToken;
-        }
-        if (ret.settings?.apiKeys) {
-          const hasGeminiKey = ret.settings.apiKeys.geminiApiKey !== undefined
-            ? Boolean(ret.settings.apiKeys.geminiApiKey)
-            : Boolean(ret.settings.apiKeys.hasGeminiKey);
-          const hasAddisKey = ret.settings.apiKeys.addisApiKey !== undefined
-            ? Boolean(ret.settings.apiKeys.addisApiKey)
-            : Boolean(ret.settings.apiKeys.hasAddisKey);
-          delete ret.settings.apiKeys.geminiApiKey;
-          delete ret.settings.apiKeys.addisApiKey;
-          ret.settings.apiKeys.hasGeminiKey = hasGeminiKey;
-          ret.settings.apiKeys.hasAddisKey = hasAddisKey;
-        } else if (ret.settings) {
-          ret.settings.apiKeys = {
-            hasGeminiKey: false,
-            hasAddisKey: false,
-          };
-        }
-        return ret;
-      },
+      transform: transformUserOutput,
     },
   }
 );
@@ -362,6 +417,10 @@ userSchema.virtual('fullName').get(function () {
 
 /**
  * Mongoose pre-validate hook enforcing provider-model alignment and provider capability limits (Protocols 63, 76).
+ *
+ * @function preValidateAgentConfig
+ * @this {import('mongoose').HydratedDocument<IUser>}
+ * @returns {void}
  */
 userSchema.pre('validate', function () {
   const agentConfig = this.settings?.agentConfig;
@@ -412,21 +471,23 @@ userSchema.pre('validate', function () {
 
 /**
  * Mongoose pre-save hook to synchronize BYOK status flags and envelope-encrypt secrets (Protocol 22).
+ *
+ * @function preSaveEncryptCredentials
+ * @this {import('mongoose').HydratedDocument<IUser>}
+ * @returns {void}
  */
 userSchema.pre('save', function () {
   if (this.settings?.apiKeys) {
-    if (this.isModified('settings.apiKeys.geminiApiKey') && this.settings.apiKeys.geminiApiKey) {
-      this.settings.apiKeys.geminiApiKey = encryptSecret(this.settings.apiKeys.geminiApiKey);
-      this.settings.apiKeys.hasGeminiKey = true;
-    } else if (this.isModified('settings.apiKeys.geminiApiKey')) {
-      this.settings.apiKeys.hasGeminiKey = false;
+    if (this.isModified('settings.apiKeys.geminiApiKey')) {
+      const encryptedGemini = encryptSecret(this.settings.apiKeys.geminiApiKey);
+      this.settings.apiKeys.geminiApiKey = encryptedGemini;
+      this.settings.apiKeys.hasGeminiKey = Boolean(encryptedGemini);
     }
 
-    if (this.isModified('settings.apiKeys.addisApiKey') && this.settings.apiKeys.addisApiKey) {
-      this.settings.apiKeys.addisApiKey = encryptSecret(this.settings.apiKeys.addisApiKey);
-      this.settings.apiKeys.hasAddisKey = true;
-    } else if (this.isModified('settings.apiKeys.addisApiKey')) {
-      this.settings.apiKeys.hasAddisKey = false;
+    if (this.isModified('settings.apiKeys.addisApiKey')) {
+      const encryptedAddis = encryptSecret(this.settings.apiKeys.addisApiKey);
+      this.settings.apiKeys.addisApiKey = encryptedAddis;
+      this.settings.apiKeys.hasAddisKey = Boolean(encryptedAddis);
     }
   }
 
@@ -447,6 +508,10 @@ userSchema.pre('save', function () {
 
 /**
  * Mongoose pre-save hook to hash user password using bcrypt with salt factor 12.
+ *
+ * @function preSaveHashPassword
+ * @this {import('mongoose').HydratedDocument<IUser>}
+ * @returns {Promise<void>}
  */
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) {

@@ -21,6 +21,8 @@ export const HTTP_STATUS = Object.freeze({
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
   VALIDATION: 422,
   TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
@@ -52,6 +54,110 @@ export const USER_NAME_LENGTH = Object.freeze({
  * @type {number}
  */
 export const PASSWORD_MIN_LENGTH = 8;
+
+/**
+ * Maximum password length boundary enforced across registration and password update schemas.
+ * @constant
+ * @type {number}
+ */
+export const PASSWORD_MAX_LENGTH = 128;
+
+/**
+ * Password complexity regular expression requiring lowercase, uppercase, digit, and special character.
+ * @constant
+ * @type {RegExp}
+ */
+export const PASSWORD_REGEX =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]).{8,128}$/;
+
+/**
+ * Maximum character length allowed for optional user position titles.
+ * @constant
+ * @type {number}
+ */
+export const POSITION_MAX_LENGTH = 100;
+
+/**
+ * Option A Direct-to-Cloudinary signed avatar upload limits and target metadata (Protocols 43, 72).
+ * @constant
+ * @type {Readonly<{
+ *   MAX_SIZE_BYTES: number,
+ *   MAX_DIMENSION: number,
+ *   OUTPUT_MIME: string,
+ *   OUTPUT_QUALITY: number,
+ *   CLOUDINARY_FOLDER: string,
+ *   CLOUDINARY_HOST: string
+ * }>}
+ */
+export const AVATAR_CONSTANTS = Object.freeze({
+  MAX_SIZE_BYTES: 5 * 1024 * 1024,
+  MAX_DIMENSION: 512,
+  OUTPUT_MIME: 'image/webp',
+  OUTPUT_QUALITY: 0.85,
+  CLOUDINARY_FOLDER: 'operon/avatars',
+  CLOUDINARY_HOST: 'res.cloudinary.com',
+});
+
+/**
+ * Supported third-party integration service route identifiers (Protocol 66).
+ * @constant
+ * @type {Readonly<{ CLOUDINARY: 'cloudinary', GOOGLE_DRIVE: 'google-drive', TELEGRAM: 'telegram' }>}
+ */
+export const INTEGRATION_SERVICES = Object.freeze({
+  CLOUDINARY: 'cloudinary',
+  GOOGLE_DRIVE: 'google-drive',
+  TELEGRAM: 'telegram',
+});
+
+/**
+ * Frozen list of supported integration service identifiers.
+ * @constant
+ * @type {readonly ('cloudinary' | 'google-drive' | 'telegram')[]}
+ */
+export const SUPPORTED_INTEGRATION_SERVICES = Object.freeze(Object.values(INTEGRATION_SERVICES));
+
+/**
+ * Telegram integration bot formatting and channel normalization constants.
+ * @constant
+ * @type {Readonly<{
+ *   BOT_TOKEN_REGEX: RegExp,
+ *   CHANNEL_ID_REGEX: RegExp,
+ *   SUPERGROUP_PREFIX: string,
+ *   MIN_CHANNEL_DIGITS: number
+ * }>}
+ */
+export const TELEGRAM_CONSTANTS = Object.freeze({
+  BOT_TOKEN_REGEX: /^\d+:[A-Za-z0-9_-]{20,}$/,
+  CHANNEL_ID_REGEX: /^(@[A-Za-z0-9_]{5,}|-?\d{5,20})$/,
+  SUPERGROUP_PREFIX: '-100',
+  MIN_CHANNEL_DIGITS: 9,
+});
+
+/**
+ * Behavioral directives array and mapping size bounds (Protocol 37).
+ * @constant
+ * @type {Readonly<{
+ *   MAX_NEGATIVE_WORDS: number,
+ *   MAX_PHRASE_MAPPINGS: number,
+ *   MAX_USER_INSTRUCTIONS: number,
+ *   MAX_ITEM_LENGTH: number,
+ *   MAX_MAPPING_KEY_LENGTH: number
+ * }>}
+ */
+export const DIRECTIVES_CONSTANTS = Object.freeze({
+  MAX_NEGATIVE_WORDS: 100,
+  MAX_PHRASE_MAPPINGS: 100,
+  MAX_USER_INSTRUCTIONS: 50,
+  MAX_ITEM_LENGTH: 500,
+  MAX_MAPPING_KEY_LENGTH: 100,
+});
+
+/**
+ * Exact confirmation phrase required to execute permanent Three-Tier account deletion (Protocol 42).
+ * @constant
+ * @type {string}
+ */
+export const ACCOUNT_DELETION_CONFIRMATION = 'DELETE';
 
 /**
  * Supported authentication provider modes persisted on User records.
@@ -93,6 +199,10 @@ export const SUPPORTED_AI_PROVIDERS = Object.freeze(Object.values(AI_PROVIDERS))
  * Pure verified models only; zero legacy (gemini-2.5-*) or phantom (gemini-3.5-flash) endpoints.
  * Zero root fallback/default aliases inside AI_MODELS.
  * @constant
+ * @type {Readonly<{
+ *   google: Readonly<{ DEFAULT: string, PRO: string, FALLBACK: string, MODELS: readonly string[] }>,
+ *   addis: Readonly<{ DEFAULT: string, PRO: string, FALLBACK: string, MODELS: readonly string[] }>
+ * }>}
  */
 export const AI_MODELS = Object.freeze({
   [AI_PROVIDERS.GOOGLE]: Object.freeze({
@@ -152,6 +262,7 @@ export const AI_MODEL_LABELS = Object.freeze({
  * Scoped strictly to properties consumed by @langchain/google (ChatGoogle), @langchain/openai (ChatOpenAI),
  * schema validation, and UI controls—zero unused or conflicting transport fields.
  * @constant
+ * @type {Readonly<Record<'google' | 'addis', Record<string, any>>>}
  */
 export const AI_PROVIDER_CONFIG = Object.freeze({
   [AI_PROVIDERS.GOOGLE]: Object.freeze({
@@ -211,6 +322,7 @@ export const AI_PROVIDER_CONFIG = Object.freeze({
  * Per-model capability overrides and defaults compiled from provider configurations.
  * Enables fine-grained per-model tuning (e.g. Lite vs Pro reasoning defaults) without branching code.
  * @constant
+ * @type {Readonly<Record<string, Record<string, any>>>}
  */
 export const AI_MODEL_CONFIG = Object.freeze(
   Object.fromEntries(
@@ -274,6 +386,17 @@ export const STT_ENGINE_LABELS = Object.freeze({
 /**
  * Addis Voices 2 Text-to-Speech (TTS) configuration defaults, endpoints, and bounds.
  * @constant
+ * @type {Readonly<{
+ *   ADDIS_TTS_ENDPOINT: string,
+ *   ADDIS_VOICES_ENDPOINT: string,
+ *   DEFAULT_AMHARIC_VOICE: string,
+ *   DEFAULT_ENGLISH_VOICE: string,
+ *   DEFAULT_SPEED: number,
+ *   MIN_SPEED: number,
+ *   MAX_SPEED: number,
+ *   MAX_TEXT_LENGTH: number,
+ *   VOICES_CACHE_TTL_MS: number
+ * }>}
  */
 export const TTS_CONSTANTS = Object.freeze({
   ADDIS_TTS_ENDPOINT: 'https://api.addisassistant.com/api/v1/voice/generations',
@@ -290,6 +413,7 @@ export const TTS_CONSTANTS = Object.freeze({
 /**
  * Provider-aware conversational runtime configuration defaults, boundaries, and limits (Protocols 69, 76).
  * @constant
+ * @type {Readonly<Record<string, any>>}
  */
 export const CHAT_CONSTANTS = Object.freeze({
   DEFAULT_PROVIDER: AI_PROVIDERS.GOOGLE,
@@ -341,3 +465,80 @@ export const TELEGRAM_FORMATS = Object.freeze({
  * @type {readonly ('text' | 'image')[]}
  */
 export const SUPPORTED_TELEGRAM_FORMATS = Object.freeze(Object.values(TELEGRAM_FORMATS));
+
+/**
+ * ============================================================================
+ * Backend-Only Transport, Security & External Connector Constants (Protocol 30)
+ * Excluded from shared client constants to avoid leaking server mechanics.
+ * ============================================================================
+ */
+
+/**
+ * Upstream HTTP request timeouts (milliseconds) passed to AbortSignal.timeout (Protocol 77).
+ * @constant
+ * @type {Readonly<{ GOOGLE_OAUTH: number, GOOGLE_DRIVE: number, TELEGRAM: number, CLOUDINARY: number }>}
+ */
+export const EXTERNAL_TIMEOUTS_MS = Object.freeze({
+  GOOGLE_OAUTH: 10000,
+  GOOGLE_DRIVE: 15000,
+  TELEGRAM: 10000,
+  CLOUDINARY: 15000,
+});
+
+/**
+ * Express rate-limit windows and quotas guarding authentication and OAuth initiation routes.
+ * Disabled/relaxed cleanly only when explicitly bypassed in non-rate-limit functional assertions if needed.
+ * @constant
+ * @type {Readonly<{ WINDOW_MS: number, MAX_REQUESTS: number, SSO_WINDOW_MS: number, SSO_MAX_REQUESTS: number }>}
+ */
+export const AUTH_RATE_LIMIT = Object.freeze({
+  WINDOW_MS: 15 * 60 * 1000,
+  MAX_REQUESTS: 100,
+  SSO_WINDOW_MS: 15 * 60 * 1000,
+  SSO_MAX_REQUESTS: 100,
+});
+
+/**
+ * Google OAuth 2.0 endpoints and scope requirements for SSO and Google Drive connectors.
+ * @constant
+ * @type {Readonly<{
+ *   AUTH_BASE_URL: string,
+ *   TOKEN_URL: string,
+ *   USERINFO_URL: string,
+ *   REVOKE_URL: string,
+ *   DRIVE_API_BASE_URL: string,
+ *   SSO_SCOPES: readonly string[],
+ *   DRIVE_SCOPES: readonly string[]
+ * }>}
+ */
+export const GOOGLE_OAUTH_CONSTANTS = Object.freeze({
+  AUTH_BASE_URL: 'https://accounts.google.com/o/oauth2/v2/auth',
+  TOKEN_URL: 'https://oauth2.googleapis.com/token',
+  USERINFO_URL: 'https://www.googleapis.com/oauth2/v2/userinfo',
+  REVOKE_URL: 'https://oauth2.googleapis.com/revoke',
+  DRIVE_API_BASE_URL: 'https://www.googleapis.com/drive/v3',
+  SSO_SCOPES: Object.freeze(['openid', 'email', 'profile']),
+  DRIVE_SCOPES: Object.freeze([
+    'https://www.googleapis.com/auth/drive.file',
+    'https://www.googleapis.com/auth/documents',
+    'https://www.googleapis.com/auth/spreadsheets',
+    'https://www.googleapis.com/auth/userinfo.email',
+  ]),
+});
+
+/**
+ * Cloudinary REST Admin/Upload endpoints and batch thresholds (Protocols 43, 72).
+ * @constant
+ * @type {Readonly<{ API_BASE_URL: string, MAX_BATCH_DESTROY: number }>}
+ */
+export const CLOUDINARY_API_CONSTANTS = Object.freeze({
+  API_BASE_URL: 'https://api.cloudinary.com/v1_1',
+  MAX_BATCH_DESTROY: 100,
+});
+
+/**
+ * Official Telegram Bot API origin URL.
+ * @constant
+ * @type {string}
+ */
+export const TELEGRAM_API_BASE_URL = 'https://api.telegram.org';

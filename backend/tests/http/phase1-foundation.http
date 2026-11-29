@@ -1,0 +1,48 @@
+### Personal AI Agent (Operon) V1 - Phase 1 Foundational Architecture HTTP Tests
+### Protocol 24, 62 & 78: Pure VS Code REST Client (.http) Format with Flat Response Envelopes
+###
+### Pre-requisite:
+###   1. Start backend server: npm run dev --workspace=backend
+###   2. Click "Send Request" above any ### scenario in VS Code REST Client.
+
+@host = http://localhost:4000
+@baseUrl = {{host}}/api/v1
+
+### 1. Canonical Health Check Endpoint (Protocol 35 -> Expected: 200 OK, status: "UP")
+# @name healthCheck
+GET {{baseUrl}}/health HTTP/1.1
+Accept: application/json
+
+### 2. Operational API Canary Ping Endpoint (Expected: 200 OK, success: true, flat payload)
+# @name pingCheck
+GET {{baseUrl}}/ping HTTP/1.1
+Accept: application/json
+
+### 3. Unmatched Route Handler (Protocol 21, 35, 78 -> Expected: 404 NOT_FOUND flat JSON envelope)
+# @name notFoundCheck
+GET {{baseUrl}}/nonexistent-endpoint HTTP/1.1
+Accept: application/json
+
+### 4. Verify Purge of Legacy /api/health Alias (Protocol 35, 44, 78 -> Expected: 404 NOT_FOUND)
+# @name legacyHealthPurged
+GET {{host}}/api/health HTTP/1.1
+Accept: application/json
+
+### 5. Verify Zero Static Local Uploads Exposure (Protocol 43, 78 -> Expected: 404 NOT_FOUND)
+# @name staticUploadsPurged
+GET {{host}}/uploads/test.png HTTP/1.1
+Accept: */*
+
+### 6. Malformed JSON Guard (Protocol 62, 77 -> Expected: 400 MALFORMED_JSON flat envelope)
+# @name malformedJsonCheck
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{ "email": "broken@example.com", }
+
+### 7. Unsupported Media Type Guard (Protocol 77 -> Expected: 415 UNSUPPORTED_MEDIA_TYPE flat envelope)
+# @name unsupportedMediaTypeCheck
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: text/plain
+
+plain text body
